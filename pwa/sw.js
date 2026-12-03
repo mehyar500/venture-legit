@@ -1,5 +1,5 @@
 /* Legit service worker — offline shell. Cache-first for the app shell, network-first for API. */
-const CACHE = "legit-shell-v1";
+const CACHE = "legit-shell-v2-free";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js",
   "./privacy.html", "./terms.html", "./manifest.json",

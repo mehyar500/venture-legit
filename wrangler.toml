@@ -1,23 +1,31 @@
 # legit-api — Cloudflare Worker for the Legit LLC-formation PWA ($39 Legit Launch Kit).
-# Deployed ONLY via GitHub Actions (`wrangler deploy` inside the workflow).
-# NEVER `wrangler pages deploy` from anywhere. All bindings live here so every
-# deploy carries them (the 2026-09-14 mehyar-web lesson).
+# Deploy: wrangler deploy from a routes-stripped copy of this file (house law:
+# script deploy direct to Cloudflare, never GitHub Actions). All bindings live
+# here so every deploy carries them (the 2026-09-14 mehyar-web lesson).
 
 name = "legit-api"
 main = "worker/src/index.js"
 compatibility_date = "2026-09-20"
 workers_dev = true
 
-# ---- Custom-domain API route: the Pages SPA serves everything EXCEPT /api/*.
-# Deployed route must match what the Cloudflare API holds
-# (POST /zones/{zone}/workers/routes {"pattern": ..., "script": "legit-api"}).
-routes = [{ pattern = "legit.mehyar.us/api/*", zone_name = "mehyar.us" }]
+# ---- Live route (verified 2026-12-03): api.legit.mehyar.us/* -> legit-api.
+# The old claim below (legit.mehyar.us/api/*) is STALE — that route belongs to
+# legit-agent-prod, the primary surface. NEVER deploy with a routes entry for
+# legit.mehyar.us: it would steal the agent's API. Deploy copies omit routes
+# entirely so the live triggers stay untouched.
+# routes = [{ pattern = "api.legit.mehyar.us/*", zone_name = "mehyar.us" }]
 
 # ---- D1: legit-db (states, sessions, filings, documents, payments, id_captures, ...) ----
 [[d1_databases]]
 binding = "LEGIT_DB"
 database_name = "legit-db"
 database_id = "f10eb2cb-023a-44d1-bf43-506f0948b9d8"
+
+# ---- D1: hub mehyar_leads_prod — freemium gate (pattern sessions + usage pool) ----
+[[d1_databases]]
+binding = "LEADS_DB"
+database_name = "mehyar_leads_prod"
+database_id = "e4f22065-e3e8-4772-87a8-51d4976be042"
 
 # ---- R2: legit-data (id-captures/ + vault/) ----
 [[r2_buckets]]
@@ -55,3 +63,4 @@ MEHYAR_PAY_BASE = "https://mehyar.us"
 BROWSER_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 PRODUCT_ID = "legit-launch-kit"
 PRICE_CENTS = "3900"
+FREE_MODE = "on"

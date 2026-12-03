@@ -1,17 +1,21 @@
 /* Legit — mobile-first, 390px first. App-like, bottom-anchored actions. */
+/* Aqua Splash (PANTONE 14-4812, #85CED1) — the kit PWA's expression:
+ * MIST WASH on paper. Light ground: Aqua Mist washes + Splash Deep ink;
+ * aqua is the surface, ink is the words. (The agent surface wears the
+ * deep-ground SEAL & RULE expression — same tokens, different mode.) */
 :root {
-  --navy: #14203a;
-  --navy2: #1e2c4f;
-  --gold: #d9a441;
-  --gold2: #f2c66d;
-  --mint: #2fbf71;
-  --paper: #faf7f1;
+  --navy: #0C3B3E;
+  --navy2: #10555A;
+  --gold: #1B7A80;
+  --gold2: #85CED1;
+  --mint: #0C3B3E;
+  --paper: #F4FAFA;
   --card: #ffffff;
-  --ink: #1c2333;
-  --muted: #6b7386;
-  --line: #e8e2d6;
+  --ink: #14343A;
+  --muted: #4E6B6E;
+  --line: #CFE8E8;
   --radius: 16px;
-  --shadow: 0 6px 24px rgba(20, 32, 58, .08);
+  --shadow: 0 6px 24px rgba(12, 59, 62, .10);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -39,7 +43,7 @@ body {
 .hero { text-align: center; padding: 12px 4px 4px; }
 .kicker {
   display: inline-block; font-size: .78rem; font-weight: 700; letter-spacing: 1.2px;
-  text-transform: uppercase; color: var(--navy); background: #f3e7cd;
+  text-transform: uppercase; color: var(--navy); background: #D9F0F0;
   padding: 6px 12px; border-radius: 999px; margin-bottom: 12px;
 }
 .hero h1 { font-size: 2.5rem; line-height: 1.05; letter-spacing: -.5px; margin-bottom: 12px; }
@@ -50,7 +54,7 @@ body {
   display: block; width: 100%; border: 0; cursor: pointer;
   background: var(--mint); color: #fff; font-weight: 800; font-size: 1.1rem;
   padding: 16px 20px; border-radius: var(--radius);
-  box-shadow: 0 8px 20px rgba(47, 191, 113, .35);
+  box-shadow: 0 8px 20px rgba(12, 59, 62, .35);
 }
 .cta:active { transform: scale(.98); }
 .cta.sm { width: auto; padding: 12px 18px; font-size: 1rem; white-space: nowrap; }

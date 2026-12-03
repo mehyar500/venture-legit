@@ -8,6 +8,7 @@ import { createCheckout, fetchPaidStatus } from "./pay.js";
 import { generateDocsForSession, vaultDownloadList, DOCS } from "./docs.js";
 import { runNightlyEtl, runWeeklyNudges, sweepPii } from "./etl.js";
 import { signUrl, verifyUrl } from "./sign.js";
+import { FREE_MODE, looksLikeInjection, hashIp, clientIp, sessionCapForIp, handleFreeClaim } from "./free.js";
 
 export { LegitSession };
 
@@ -42,17 +43,37 @@ function doStub(env, session_id) {
 // ---------- handlers ----------
 
 async function handleSession(req, env) {
+  // Free-sweep session caps: 3/day anonymous per IP, 10/day once the IP is
+  // email-verified (has a free claim today). See free.js.
+  let ipHash = null;
+  if (FREE_MODE) {
+    ipHash = await hashIp(clientIp(req));
+    const cap = await sessionCapForIp(env, ipHash);
+    if (cap.count >= cap.limit) {
+      return j({ error: "rate_limited", reason: "session_day" }, 429);
+    }
+  }
   const session_id = crypto.randomUUID();
   const token = crypto.randomUUID();
   await env.LEGIT_DB.prepare(
     `INSERT INTO sessions (session_id, token, stage, fields_json) VALUES (?, ?, 'discovery', '{}')`
   ).bind(session_id, token).run();
-  return j({ session_id, token });
+  if (FREE_MODE && ipHash) {
+    await env.LEGIT_DB.prepare(
+      "INSERT OR IGNORE INTO legit_session_ips (session_id, ip_hash) VALUES (?, ?)"
+    ).bind(session_id, ipHash).run();
+  }
+  return j({ session_id, token, free_mode: FREE_MODE });
 }
 
 async function handleChat(req, env, url) {
   const body = await req.json().catch(() => ({}));
   const { session_id, token, message } = body;
+  // Strictest-tier injection screen (free sweep): canned override / prompt-
+  // extraction attempts are rejected before the model ever sees them.
+  if (typeof message === "string" && looksLikeInjection(message)) {
+    return j({ error: "input_rejected" }, 400);
+  }
   const sess = await getSession(env, session_id, token);
   if (!sess) return j({ error: "forbidden" }, 403);
   const stub = doStub(env, session_id);
@@ -113,6 +134,9 @@ async function handleCheckout(req, env) {
   const { session_id, token, email } = body;
   const sess = await getSession(env, session_id, token);
   if (!sess) return j({ error: "forbidden" }, 403);
+  if (typeof email === "string" && looksLikeInjection(email)) {
+    return j({ error: "input_rejected" }, 400);
+  }
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return j({ error: "valid email required" }, 400);
   }
@@ -276,6 +300,7 @@ export default {
       if (path === "/api/upload-url" && req.method === "POST") return withCors(() => handleUploadUrl(req, env, url));
       if (path === "/api/id-put" && req.method === "PUT") return handleIdPut(req, env, url);
       if (path === "/api/id-extract" && req.method === "POST") return withCors(() => handleIdExtract(req, env));
+      if (path === "/api/free" && req.method === "POST") return withCors(() => FREE_MODE ? handleFreeClaim(req, env, ctx) : j({ error: "not_found" }, 404));
       if (path === "/api/checkout" && req.method === "POST") return withCors(() => handleCheckout(req, env));
       if (path === "/api/payment-status" && req.method === "POST") return withCors(() => handlePaymentStatus(req, env, ctx, url));
       if (path === "/api/vault" && req.method === "GET") return withCors(() => handleVault(req, env, url));

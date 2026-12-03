@@ -16,7 +16,7 @@ const STAGES = {
   discovery: "Discovery — state & business name",
   id: "ID capture",
   form: "Review your forms",
-  payment: "Payment — $39 one-time",
+  payment: "Free activation — no payment",
   docs: "Generating your documents",
   advisor: "Advisor — what's next"
 };
@@ -55,6 +55,7 @@ async function api(path, body, opts = {}) {
   const url = path.startsWith("http") ? path : API_BASE + path;
   const res = await fetch(url, {
     method: opts.method || "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -109,6 +110,7 @@ function renderCard(c) {
     case "fee": return cardFee(c);
     case "form": return cardForm(c);
     case "payment": return cardPayment(c);
+    case "free_claim": return cardFreeClaim(c);
     case "download": return cardDownload(c);
     case "progress": return cardProgress(c);
     case "id_upload": return cardIdUpload(c);
@@ -143,7 +145,7 @@ function cardFee(c) {
     ${c.annual_fee_cents != null ? `<div class="row"><span class="k">Annual fee</span><span class="v">${esc(dollars(c.annual_fee_cents))}</span></div>` : ""}
     ${c.portal_url ? `<p class="micro" style="margin-top:8px"><a href="${esc(c.portal_url)}" target="_blank" rel="noopener">Official state portal ↗</a></p>` : ""}
     <p class="micro" style="margin-top:8px">${esc(c.disclaimer || "State fee is paid to the state separately.")}</p>
-    <p class="micro" style="margin-top:4px">+ $39 Legit Launch Kit (one-time). Fee data from official state sources.</p>`;
+    <p class="micro" style="margin-top:4px">Your first two Launch Kits are free with a Google account. Fee data from official state sources.</p>`;
   return d;
 }
 
@@ -191,6 +193,46 @@ function cardIdUpload(c) {
   btn.className = "cta"; btn.style.marginTop = "10px";
   btn.textContent = "Take / upload ID photo";
   btn.onclick = () => $("file-input").click();
+  d.appendChild(btn);
+  return d;
+}
+
+function cardFreeClaim(c) {
+  const d = document.createElement("div");
+  d.className = "rcard pcard";
+  d.innerHTML = `<h3>🎉 Legit Launch Kit — free with sign-in</h3>
+    <div class="total"><span>Total due today</span><span>$0</span></div>
+    <p class="note">${esc(c.note || "Your first two kits are free with a Google account — no card. Confirm your email and we'll generate your documents and email you the vault link.")}<br>
+    <strong>Not a law firm.</strong> Legit provides self-help business formation tools, not legal advice.</p>
+    <input type="email" class="pay-email" placeholder="Email for your vault link" inputmode="email" value="${esc(c.email || "")}">
+    <label class="micro" style="display:block;margin:10px 0"><input type="checkbox" class="free-consent"> Email me my vault link and occasional product updates. I can unsubscribe any time.</label>`;
+  const btn = document.createElement("button");
+  btn.className = "cta";
+  btn.textContent = "Activate free — generate my documents →";
+  btn.onclick = async () => {
+    const email = d.querySelector(".pay-email").value.trim();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { alert("Please enter a valid email for your vault link."); return; }
+    if (!d.querySelector(".free-consent").checked) { alert("Please tick the consent box so we can email your vault link."); return; }
+    btn.disabled = true; btn.textContent = "Activating…";
+    try {
+      const s = await ensureSession();
+      const r = await api("/api/free", { session_id: s.session_id, token: s.token, email, consent: true });
+      if (!r.access_token) throw new Error("No access token returned");
+      addMsg("Free activation confirmed ✓ — your documents are being generated. I'll drop them here the moment they're ready, and the vault link is on its way to your email.");
+      const st = await api("/api/payment-status", { session_id: s.session_id, token: s.token, access_token: r.access_token });
+      addCards(st.cards);
+      if (!st.docs_ready) pollVaultForDocs(s, 20, r.access_token);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = "Activate free — generate my documents →";
+      if (String(e.message).includes("signin_required")) {
+        addMsg("This kit is free with a Google account — sign in on Legit first (legit.mehyar.us), then come back and tap Activate. Your chat and forms stay saved here.");
+      } else if (String(e.message).includes("paywall")) {
+        addMsg("You've used your two free Legit claims. The Launch Kit is $39 — or book a 60-minute advisor session for $29 at legit.mehyar.us.");
+      } else {
+        addMsg("Hmm, free activation didn't go through: " + e.message + ". Want to try again?");
+      }
+    }
+  };
   d.appendChild(btn);
   return d;
 }
@@ -460,7 +502,7 @@ async function boot() {
         (r.form_name ? `<br><span class="micro">Form: ${esc(r.form_name)}</span>` : "") +
         (r.turnaround ? `<br><span class="micro">Typical turnaround: ${esc(r.turnaround)}</span>` : "") +
         (r.portal_url ? `<br><span class="micro"><a href="${esc(r.portal_url)}" target="_blank" rel="noopener">Official state portal ↗</a></span>` : "") +
-        `<br><br><button class="cta sm" id="btn-fee-start">Form my LLC here — $39 →</button>`;
+        `<br><br><button class="cta sm" id="btn-fee-start">Form my LLC here — free →</button>`;
       $("btn-fee-start").onclick = startChat;
     } catch (e) {
       box.textContent = e.message.includes("(404)")

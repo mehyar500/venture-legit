@@ -40,6 +40,16 @@ CREATE TABLE IF NOT EXISTS compliance_nudges (
   id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, state_code TEXT,
   nudge_type TEXT, due_text TEXT, period_year INTEGER, surfaced INTEGER DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS legit_free_claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, ip_hash TEXT, session_id TEXT,
+  created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS legit_subscribers (
+  email TEXT PRIMARY KEY, source TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS legit_session_ips (
+  session_id TEXT PRIMARY KEY, ip_hash TEXT, created_at TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS legit_email_sends (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, kind TEXT, dedupe_key TEXT UNIQUE,
+  status TEXT, created_at TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS pii_sweeps (
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_at TEXT DEFAULT (datetime('now')),
   scanned_count INTEGER DEFAULT 0, deleted_count INTEGER DEFAULT 0);
